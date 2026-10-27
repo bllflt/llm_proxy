@@ -5,12 +5,12 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "llm-proxy"
 version = "0.1.0"
-description = "FastAPI REST API with JWT authentication"
+description = "LLM gateway for API service"
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "MIT"}
 authors = [
-    {name = "Your Name", email = "your.email@example.com"}
+    {name = "Joel Avni", email = "joel@ballflat.com"}
 ]
 
 dependencies = [

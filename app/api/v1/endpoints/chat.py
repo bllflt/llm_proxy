@@ -1,7 +1,8 @@
 import logging
 
-from fastapi import APIRouter, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 
+from app.dependencies import get_current_user
 from app.schemas.chat import ChatRequest, ChatResponse
 from app.services import chat_service
 
@@ -9,7 +10,11 @@ router = APIRouter()
 
 
 @router.post("/chat/message", response_model=ChatResponse, tags=["chat"])
-async def send_chat_message(request: Request, message: ChatRequest) -> ChatResponse:
+async def send_chat_message(
+    request: Request,
+    message: ChatRequest,
+    subject: str = Depends(get_current_user),
+) -> ChatResponse:
     """
     Send a chat message and get a response from the assistant.
 
@@ -18,7 +23,7 @@ async def send_chat_message(request: Request, message: ChatRequest) -> ChatRespo
     Args:
         request: FastAPI request object (for accessing app state)
         message: Chat message content
-        user_id: Current user ID from JWT token
+        subject: Current user ID from JWT token
 
     Returns:
         Assistant's response
@@ -53,11 +58,11 @@ async def send_chat_message(request: Request, message: ChatRequest) -> ChatRespo
         )
 
 
-@router.post("/chat/get_history/{current_user_id}", tags=["chat"])
-async def get_chat_history(current_user_id: str):
+@router.post("/chat/get_history/{user_id}", tags=["chat"])
+async def get_chat_history(user_id: str, subject: str = Depends(get_current_user)) -> list[str]:
     response = []
     try:
-        history = await chat_service.get_history(current_user_id)
+        history = await chat_service.get_history(user_id)
         for x in history:
             for part in x["parts"]:
                 if part["text"] is not None:

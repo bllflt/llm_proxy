@@ -9,10 +9,6 @@ def create_app() -> FastAPI:
     """
     Create and configure FastAPI application.
 
-    Args:
-        mcp_client: Optional MCP client to inject (e.g., for testing).
-                   If not provided, will be created from MCP_ENDPOINT.
-
     Returns:
         Configured FastAPI application instance
     """

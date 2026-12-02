@@ -34,7 +34,7 @@ def client() -> Generator[TestClient, None, None]:
     """
     # Create app with mock MCP client injected
     mock_mcp = MockMCPClient()
-    test_app = create_app(mcp_client=mock_mcp)
+    test_app = create_app()
 
     with TestClient(test_app) as test_client:
         yield test_client

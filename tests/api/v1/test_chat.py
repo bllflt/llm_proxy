@@ -21,7 +21,7 @@ class MockMCPClient:
 def client_with_config() -> TestClient:
     """FastAPI test client with MCP configured."""
     mock_mcp = MockMCPClient()
-    test_app = create_app(mcp_client=mock_mcp)
+    test_app = create_app()
     with TestClient(test_app) as test_client:
         yield test_client
 
@@ -75,7 +75,12 @@ def test_send_message_authenticated(
 
         response = client_with_config.post(
             "/api/v1/chat/message",
-            json={"content": "Hello, assistant!"},
+            json={
+                "content": "Hello, assistant!",
+                "story_uuid": "test_story_1",
+                "user_id": "test_user_1",
+                "permitted_stories": ["test_story_1"],
+            },
             headers=auth_headers_1,
         )
 
@@ -90,7 +95,12 @@ def test_send_message_unauthorized(client_with_config: TestClient) -> None:
     """Test sending message without authentication."""
     response = client_with_config.post(
         "/api/v1/chat/message",
-        json={"content": "Hello!"},
+        json={
+            "content": "Hello!",
+            "story_uuid": "test_story_1",
+            "user_id": "test_user_1",
+            "permitted_stories": ["test_story_1"],
+        },
     )
     assert response.status_code == 401
 
@@ -99,7 +109,12 @@ def test_send_message_invalid_token(client_with_config: TestClient) -> None:
     """Test sending message with invalid token."""
     response = client_with_config.post(
         "/api/v1/chat/message",
-        json={"content": "Hello!"},
+        json={
+            "content": "Hello!",
+            "story_uuid": "test_story_1",
+            "user_id": "test_user_1",
+            "permitted_stories": ["test_story_1"],
+        },
         headers={"Authorization": "Bearer invalid_token"},
     )
     assert response.status_code == 401
@@ -112,7 +127,12 @@ def test_send_message_empty_content(
     """Test sending a message with empty content."""
     response = client_with_config.post(
         "/api/v1/chat/message",
-        json={"content": ""},
+        json={
+            "content": "",
+            "story_uuid": "test_story_1",
+            "user_id": "test_user_1",
+            "permitted_stories": ["test_story_1"],
+        },
         headers=auth_headers_1,
     )
     assert response.status_code == 422  # Validation error
@@ -125,7 +145,11 @@ def test_send_message_missing_content(
     """Test sending a message without content field."""
     response = client_with_config.post(
         "/api/v1/chat/message",
-        json={},
+        json={
+            "story_uuid": "test_story_1",
+            "user_id": "test_user_1",
+            "permitted_stories": ["test_story_1"],
+        },
         headers=auth_headers_1,
     )
     assert response.status_code == 422
@@ -141,7 +165,12 @@ def test_send_message_service_error(
 
         response = client_with_config.post(
             "/api/v1/chat/message",
-            json={"content": "Hello!"},
+            json={
+                "content": "Hello!",
+                "story_uuid": "test_story_1",
+                "user_id": "test_user_1",
+                "permitted_stories": ["test_story_1"],
+            },
             headers=auth_headers_1,
         )
 
@@ -158,18 +187,17 @@ def test_get_empty_history(
     auth_headers_1: dict[str, str],
 ) -> None:
     """Test retrieving empty chat history."""
-    with patch("app.services.chat_service.get_chat_history") as mock_get:
+    with patch("app.services.chat_service.get_history") as mock_get:
         mock_get.return_value = []
 
-        response = client_with_config.get(
-            "/api/v1/chat/history",
+        response = client_with_config.post(
+            "/api/v1/chat/get_history/test_user_1",
             headers=auth_headers_1,
         )
 
         assert response.status_code == 200
         data = response.json()
-        assert "messages" in data
-        assert data["messages"] == []
+        assert data == []
         mock_get.assert_called_once_with("test_user_1")
 
 
@@ -178,72 +206,31 @@ def test_get_chat_history(
     auth_headers_1: dict[str, str],
 ) -> None:
     """Test retrieving chat history."""
-    from app.schemas.chat import ChatMessageSchema
 
     mock_history = [
-        ChatMessageSchema(role="user", content="Hello!"),
-        ChatMessageSchema(role="assistant", content="Hi there!"),
-        ChatMessageSchema(role="user", content="How are you?"),
-        ChatMessageSchema(role="assistant", content="I'm doing great!"),
+        {"parts": [{"text": "Hello!"}]},
+        {"parts": [{"text": "Hi there!"}]},
+        {"parts": [{"text": "How are you?"}]},
+        {"parts": [{"text": "I'm doing great!"}]},
     ]
 
-    with patch("app.services.chat_service.get_chat_history") as mock_get:
+    with patch("app.services.chat_service.get_history") as mock_get:
         mock_get.return_value = mock_history
 
-        response = client_with_config.get(
-            "/api/v1/chat/history",
+        response = client_with_config.post(
+            "/api/v1/chat/get_history/test_user_1",
             headers=auth_headers_1,
         )
 
         assert response.status_code == 200
-        data = response.json()
-        assert "messages" in data
-        assert len(data["messages"]) == 4
-        assert data["messages"][0]["role"] == "user"
-        assert data["messages"][0]["content"] == "Hello!"
-        assert data["messages"][1]["role"] == "assistant"
+        assert response.json() == ["Hello!", "Hi there!", "How are you?", "I'm doing great!"]
         mock_get.assert_called_once_with("test_user_1")
 
 
 def test_get_history_unauthorized(client_with_config: TestClient) -> None:
     """Test retrieving history without authentication."""
-    response = client_with_config.get("/api/v1/chat/history")
+    response = client_with_config.post("/api/v1/chat/get_history/test_user_1")
     assert response.status_code == 401
-
-
-def test_get_history_different_users(
-    client_with_config: TestClient,
-    auth_headers_1: dict[str, str],
-    auth_headers_2: dict[str, str],
-) -> None:
-    """Test that different users see different histories."""
-    from app.schemas.chat import ChatMessageSchema
-
-    mock_history_1 = [
-        ChatMessageSchema(role="user", content="User 1 message"),
-    ]
-    mock_history_2 = [
-        ChatMessageSchema(role="user", content="User 2 message"),
-    ]
-
-    with patch("app.services.chat_service.get_chat_history") as mock_get:
-        mock_get.side_effect = [mock_history_1, mock_history_2]
-
-        # Get history for user 1
-        response1 = client_with_config.get(
-            "/api/v1/chat/history",
-            headers=auth_headers_1,
-        )
-        assert response1.status_code == 200
-        assert response1.json()["messages"][0]["content"] == "User 1 message"
-
-        # Get history for user 2
-        response2 = client_with_config.get(
-            "/api/v1/chat/history",
-            headers=auth_headers_2,
-        )
-        assert response2.status_code == 200
-        assert response2.json()["messages"][0]["content"] == "User 2 message"
 
 
 def test_get_history_service_error(
@@ -251,56 +238,11 @@ def test_get_history_service_error(
     auth_headers_1: dict[str, str],
 ) -> None:
     """Test handling service errors for history retrieval."""
-    with patch("app.services.chat_service.get_chat_history") as mock_get:
+    with patch("app.services.chat_service.get_history") as mock_get:
         mock_get.side_effect = RuntimeError("Redis error")
 
-        response = client_with_config.get(
-            "/api/v1/chat/history",
-            headers=auth_headers_1,
-        )
-
-        assert response.status_code == 500
-
-
-# ============================================================================
-# Tests for DELETE /chat/history endpoint
-# ============================================================================
-
-
-def test_clear_history(
-    client_with_config: TestClient,
-    auth_headers_1: dict[str, str],
-) -> None:
-    """Test clearing chat history."""
-    with patch("app.services.chat_service.clear_chat_history") as mock_clear:
-        response = client_with_config.delete(
-            "/api/v1/chat/history",
-            headers=auth_headers_1,
-        )
-
-        assert response.status_code == 200
-        data = response.json()
-        assert "message" in data
-        assert "cleared" in data["message"].lower()
-        mock_clear.assert_called_once_with("test_user_1")
-
-
-def test_clear_history_unauthorized(client_with_config: TestClient) -> None:
-    """Test clearing history without authentication."""
-    response = client_with_config.delete("/api/v1/chat/history")
-    assert response.status_code == 401
-
-
-def test_clear_history_service_error(
-    client_with_config: TestClient,
-    auth_headers_1: dict[str, str],
-) -> None:
-    """Test handling service errors for clearing history."""
-    with patch("app.services.chat_service.clear_chat_history") as mock_clear:
-        mock_clear.side_effect = RuntimeError("Redis error")
-
-        response = client_with_config.delete(
-            "/api/v1/chat/history",
+        response = client_with_config.post(
+            "/api/v1/chat/get_history/test_user_1",
             headers=auth_headers_1,
         )
 

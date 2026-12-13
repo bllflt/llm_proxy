@@ -44,6 +44,7 @@ class Settings(BaseSettings):
 
     STATS_PREFIX: str = "stats"
 
+    IMAGE_DIR: str = ""
 
 settings = Settings()
 

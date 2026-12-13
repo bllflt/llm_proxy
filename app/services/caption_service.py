@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import httpx
 
 from app.auth.jwt import create_access_token
@@ -34,8 +36,9 @@ async def process_caption_job(job_id: str) -> None:
     await update_job_status(job_id, JobStatus.processing)
     model_client = get_genai_client(settings.GEMINI_API_KEY)
 
+    image_file = Path(settings.IMAGE_DIR).joinpath(job.image_file)
     try:
-        (description, metadata) = await analyze_image(model_client, job.image_file)
+        (description, metadata) = await analyze_image(model_client, image_file)
         if metadata:
             await update_llm_usage("image analysis", metadata.total_token_count)
         if description is None:

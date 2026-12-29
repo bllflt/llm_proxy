@@ -137,7 +137,7 @@ async def generate_image_prompt(
         async with local_mcp_client:
             (response,) = (
                 await model_client.aio.models.generate_content(
-                    model="gemini-3.1-flash-lite-preview",
+                    model="gemini-3.1-flash-lite",
                     contents=f"Generate a prompt for character id:{character_id}",
                     config=types.GenerateContentConfig(
                         system_instruction=GENERATE_IMAGE_PROMPT,
@@ -164,12 +164,12 @@ async def generate_image(
     images = []
     try:
         response: types.GenerateContentResponse = await model_client.aio.models.generate_content(
-            model="gemini-3.1-flash-image-preview",
+            model="gemini-3.1-flash-lite-image",
             contents=[prompt],
             config=types.GenerateContentConfig(
                 service_tier=types.ServiceTier.FLEX,
                 http_options=types.HttpOptions(timeout=60000),
-                image_config=types.ImageConfig(image_size="512px", aspect_ratio="3:4"),
+                image_config=types.ImageConfig(image_size="1K", aspect_ratio="3:4"),
             ),
         )
         logging.error(f"done: {response}")

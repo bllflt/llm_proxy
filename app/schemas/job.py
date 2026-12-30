@@ -17,6 +17,17 @@ class JobStatus(StrEnum):
     failed = "failed"
 
 
+class JobResponse(BaseModel):
+    id: str
+    status: JobStatus
+
+
+class JobStatusResponse(JobResponse):
+    character_id: str
+    result: dict[str, Any] | None = None
+    error: str | None = None
+
+
 class JobData(BaseModel):
     type: JobType
     job_id: str

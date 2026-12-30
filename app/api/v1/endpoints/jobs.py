@@ -3,10 +3,17 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from app.dependencies import get_current_user
 from app.schemas.caption import CaptionRequest
 from app.schemas.image import ImageRequest
-from app.schemas.job import JobResponse, JobStatusResponse, JobType
+from app.schemas.job import (
+    ActiveJobResponse,
+    ActiveJobStatus,
+    JobResponse,
+    JobStatus,
+    JobStatusResponse,
+    JobType,
+)
 from app.services.caption_service import process_caption_job
 from app.services.gen_image_service import process_image_job
-from app.services.job_store import create_job, get_job
+from app.services.job_store import create_job, get_character_active_jobs, get_job
 
 router = APIRouter()
 
@@ -57,3 +64,35 @@ async def get_job_status(
         result=job.result,
         error=job.error,
     )
+
+
+@router.get(
+    "/characters/{character_id}/active-jobs",
+    response_model=list[ActiveJobResponse],
+    tags=["jobs"],
+)
+async def get_active_jobs_for_character(
+    character_id: str,
+    user_id: str = Depends(get_current_user),
+) -> list[ActiveJobResponse]:
+    """Return the current user's active jobs for a character."""
+    indexed_jobs = await get_character_active_jobs(character_id)
+    active_jobs = []
+    for job_id in indexed_jobs.values():
+        job = await get_job(job_id)
+        if (
+            job is None
+            or job.character_id != character_id
+            or job.created_by != user_id
+            or job.status not in (JobStatus.pending, JobStatus.processing)
+        ):
+            continue
+
+        status = (
+            ActiveJobStatus.running
+            if job.status == JobStatus.processing
+            else ActiveJobStatus.pending
+        )
+        active_jobs.append(ActiveJobResponse(id=job.job_id, type=job.type, status=status))
+
+    return active_jobs

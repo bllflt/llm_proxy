@@ -17,9 +17,20 @@ class JobStatus(StrEnum):
     failed = "failed"
 
 
+class ActiveJobStatus(StrEnum):
+    pending = "pending"
+    running = "running"
+
+
 class JobResponse(BaseModel):
     id: str
     status: JobStatus
+
+
+class ActiveJobResponse(BaseModel):
+    id: str
+    type: JobType
+    status: ActiveJobStatus
 
 
 class JobStatusResponse(JobResponse):
